@@ -1,4 +1,4 @@
-// BTC 4h scalp race bot — "DipPyramid + pace churn" (v2).
+// BTC 4h scalp race bot — "DipPyramid + pace churn" (v2.1).
 //
 // What the data said (dev window 2026-11-30 17:00 WIB -> 2026-12-01 17:00 WIB,
 // 1440 one-minute cbBTC bars; second dev window 29 Nov race for cross-check):
@@ -12,7 +12,7 @@
 //     first hour, then ground down to -232 bps by bar 629, then rallied to
 //     +290 bps. Buying the dip instead of all-in at bar 0 lowers the average
 //     entry price by ~1 bp per bp of dip on the capital held back.
-//   - So: buy 45% at bar 0, buy 25% of the cash that is left when the price
+//   - So: buy 40% at bar 0, buy 25% of the cash that is left when the price
 //     is 150 bps under the bar-0 close, buy the rest when it is 225 bps under
 //     it (or at bar 720 at the latest). No breakout buying: the early rally
 //     was a fake-out, and buying breakouts lost ~$10 in backtest.
@@ -25,10 +25,10 @@
 //     position exists, so the 20-trade guardrail holds in any 240-bar window
 //     even when the entry is still staged.
 //   - Backtest (exact harness fill math, validated against kit grade-local
-//     on the v1 bot to the cent): dev +$29.48, 107 trades; second window
-//     -$1.70; rolling 240-bar slices over both dev windows (42 slices):
-//     mean -$1.74, min 21 trades/slice, none under 20. Kit grade-local is
-//     the ground truth — see README.
+//     on the v1 bot to the cent): dev +$30.58, 107 trades; second window
+//     -$1.72; rolling 240-bar slices over both dev windows (42 slices):
+//     mean -$1.66, worst slice -$9.72, min 21 trades/slice, none under 20.
+//     Kit grade-local is the ground truth — see README.
 //
 // Causal, deterministic, no wall clock, no network, no randomness: every
 // decision is a pure function of the bars and fills seen so far. All
@@ -41,8 +41,10 @@
 import { runBars, type BarsState, type Batch, type OrderInput } from './vendor/makefun-bars.ts';
 
 const SYMBOL = 'CBBTC';
-/** Fraction of cash bought at bar 0: 45%. */
-const ENTRY_F1_NUM = 45n;
+/** Fraction of cash bought at bar 0: 40% (v2.1: down from 45% — holding more
+    cash for the dip lowers the average entry; the dev window dips to -232 bps
+    then rallies to +290 bps, so the extra dip-bought capital earns more). */
+const ENTRY_F1_NUM = 40n;
 const ENTRY_F1_DEN = 100n;
 /** Dip thresholds vs the bar-0 close, in bps: tranche 2 at -150, tranche 3 at -225. */
 const DIP1_BPS = 150n;
@@ -127,7 +129,7 @@ await runBars({
     // Entry, staged. Only one entry order in flight at a time.
     if (pendingEntryId === null && stage < 3) {
       if (stage === 0) {
-        // Tranche 1: 45% of cash at bar 0.
+        // Tranche 1: 40% of cash at bar 0.
         if (qty === 0n && state.cash >= minNotional) {
           const room = state.weightRoom(SYMBOL);
           let amount = (state.cash * ENTRY_F1_NUM) / ENTRY_F1_DEN;
